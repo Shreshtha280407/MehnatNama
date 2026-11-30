@@ -1,47 +1,76 @@
-# MehnatNama — Phase 1 Architecture
+# MehnatNama — Architecture (Phase 1 + Phase 1.5 + Phase 2)
+
+This document describes the *implemented* keyless workflow at the November 30, 2026 Phase 2 release candidate, not future AI integrations.
 
 ## Pipeline
 
-```
-Worker speech / typed text
-  -> Speech transcription        (src/lib/speech)
-  -> Intent interpretation       (src/lib/interpretation)
-  -> Validated proposed action   (src/lib/validation, src/lib/conversation)
-  -> Deterministic wage calc     (src/lib/money)
-  -> Spoken + visual confirmation (src/components/conversation, src/lib/speech/synthesis.ts)
-  -> Explicit approval           (CONFIRM_ACTION, gated by src/lib/conversation/stateMachine.ts)
-  -> Local database transaction  (src/lib/storage)
-  -> Updated ledger & balances   (src/lib/money/ledger.ts, src/components/ledger)
+```text
+Worker speech (Web Speech API, where supported) or typed text
+    ↓
+Recognized transcript / typed command
+    ↓
+Deterministic intent interpreter (bounded Hindi/Hinglish/English patterns)
+    ↓
+Zod-backed numeric and required-field validation
+    ↓
+PendingAction and clarification/correction state machine
+    ↓
+Exact paise wage calculations and proposal preview
+    ↓
+Explicit worker confirmation or cancellation
+    ↓
+Idempotent atomic Dexie/IndexedDB commit
+    ↓
+Payer balances, searchable work/payment history, dispute flags, statements
 ```
 
-Each layer is independently unit-testable and has no hidden dependency on React — `src/hooks` is the
-only place that wires them into component state.
+No transcript is directly persisted as a financial record. `CONFIRM_ACTION` must transition a complete pending action to `SAVING`; `commitPendingAction` checks `operationId` for idempotency. Existing and proposed data use integer paise. The LLM is **not** involved in calculations and no LLM is required by the current application.
 
-## Module map
+## Modules
 
 | Path | Responsibility |
 | --- | --- |
-| `src/lib/money` | Integer-paise arithmetic only. No floats. The single source of truth for earnings/outstanding math. |
-| `src/lib/interpretation` | Deterministic pattern interpreter: number-word/Devanagari normalization, payer/quantity/rate/amount extraction, intent classification. Not an LLM. |
-| `src/lib/conversation` | Pure state-machine reducer: `ConversationState` transitions, `PendingAction` lifecycle, correction merging, confirmation gating. |
-| `src/lib/storage` | Dexie/IndexedDB schema + repository functions. `commitPendingAction` is the only place that writes confirmed data, inside one atomic transaction, idempotent on `operationId`. |
-| `src/lib/speech` | `SpeechRecognitionProvider` / `TranscriptionProvider` / `InterpretationProvider` interfaces. The Web Speech API implementation requires no key; a future Groq provider can implement the same interfaces. |
-| `src/lib/validation` | Zod schemas for every persisted/transient record. |
-| `src/hooks` | `useSpeechRecognition` (mic plumbing) and `useConversationEngine` (orchestrates interpret → reduce → persist, the only impure glue code). |
-| `src/components` | Mobile-first UI: `voice/`, `conversation/`, `ledger/`, `dashboard/`, `demo/`, `shared/`, `ui/`. |
+| `src/lib/interpretation/` | Deterministic command patterns, Hindi and Devanagari number normalization, payer/quantity/rate/payment extraction, restricted confirmation phrases, missing-field clarification |
+| `src/lib/conversation/` | PendingAction reducer; isolated corrections; explicit confirmation, cancellation and query responses |
+| `src/lib/money/` | Exact rupee-to-paise parsing, money arithmetic, payer balances, statement line items |
+| `src/lib/validation/` | Zod schemas and additional financial-input checks |
+| `src/lib/storage/` | Dexie database schema, atomic confirmed writes, payer and dispute records, isolated reset methods |
+| `src/lib/speech/` | Web Speech recognition adapter, optional browser speech synthesis and provider interfaces |
+| `src/hooks/` | State and storage orchestration, current-reference callback for speech events |
+| `src/components/voice/` | Microphone controls, capability warnings and typed-input fallback |
+| `src/components/ledger/` | Payer balances, searchable/date-filtered ledger, dispute UI and statement view |
+| `src/components/demo/` | Scripted walkthrough on an independent demo database |
+| `src/components/dashboard/` | App shell and integration of voice, statements, ledger and demo |
 
-## Why a `PendingAction` gate exists
+## Data separation and trust boundaries
 
-No transcript is ever written directly to the database. Every create/payment/advance intent first
-becomes a `PendingAction` with `proposedFields` and `missingFields`. The UI always shows the computed
-preview before any write. `CONFIRM_ACTION` is the only event that can move state to `SAVING`, and the
-reducer ignores further events while `SAVING` — combined with an `operationId`-keyed idempotency check
-in `commitPendingAction`, a duplicate confirmation can never create a duplicate record.
+- Real records use IndexedDB database **`mehnatnama`**; scripted demonstration uses independent **`mehnatnama-demo`**.
+- Clearing demo records operates on the demo database; **Delete All My Records** intentionally deletes the worker database only after a separate confirmation step.
+- Local IndexedDB is browser-profile data, **not a server backup or multi-device account**. Removing browser site data may remove entries.
+- Speech recognition may use an external service chosen by the browser vendor. Local-only financial persistence **must not be confused with fully offline speech processing**.
+- Statement PDF is generated through the browser's Print/Save as PDF experience; WhatsApp sharing is initiated by the user with a prepared message. Neither implies the employer validated a transaction.
+- The `GROQ_API_KEY` variable is reserved for a possible future provider. Current implementation does not activate Groq processing merely because a variable exists.
+- The application is not a payment service, employer authentication mechanism, or legal wage-dispute arbitrator.
 
-## Provider interfaces (for Phase 2+)
+## Confirm/correct example
 
-`TranscriptionProvider` and `InterpretationProvider` (in `src/lib/speech/types.ts` and
-`src/lib/interpretation/types.ts`) are designed so a server-side Groq Whisper transcription provider
-and/or a Groq LLM interpretation provider can be added later without changing any caller — as long as
-the LLM provider still never performs the final monetary arithmetic itself, per the hackathon's
-hard constraint that money math is always deterministic.
+```text
+"Aaj Sharma Garments ke 18 pieces silai kiye, 22 rupaye per piece, 150 rupaye mil gaye."
+→ proposal: ₹396 earned, ₹150 paid, ₹246 outstanding
+"18 nahi, 16 pieces the."
+→ proposal: ₹352 earned, ₹150 paid, ₹202 outstanding
+"Haan save karo."
+→ confirmed atomic save
+"Sharma Garments se kitna baaki hai?"
+→ current balance loaded from the saved ledger
+```
+
+Speech and typed paths use the same interpreter; real microphone behavior is **not verified** by typed-path or mocked speech tests.
+
+## CI and deployment
+
+`.github/workflows/ci.yml` runs, in order: `npm ci`, `npm test`, `npm run lint`, `npx tsc --noEmit`, `npm run build`, followed by Docker build. The root layout accepts `ReactNode` directly because Next.js-generated `LayoutProps` may be unavailable before type generation on a clean checkout.
+
+`Dockerfile` and `render.yaml` build a standalone Next.js application for a Render Free Docker service. `GET /api/healthz` is the configured health endpoint. No durable database runs in the Render container.
+
+For actual release readiness and outstanding physical tests, see [implementation-status.md](implementation-status.md).
