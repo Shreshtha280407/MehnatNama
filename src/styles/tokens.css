@@ -1,0 +1,88 @@
+/**
+ * Neubrutalist design tokens. One file, one source of truth for the theme.
+ *
+ * Every bright status colour below (yellow/mint/orange/red/blue) is paired
+ * with BLACK text, not white — measured against WCAG AA 4.5:1, white text
+ * fails contrast on all five of these colours while black clears every one
+ * comfortably (5.9:1 to 12.5:1). --chip-ink is therefore a fixed constant,
+ * not a themed token: a chip's background colour doesn't change with the
+ * light/dark toggle, so its text colour must not either.
+ */
+
+:root {
+  /* Light theme (default) — a clean, near-white page, not a warm cream. */
+  --paper: #f7f6f3;
+  --surface: #ffffff;
+  --ink: #111111;
+  --ink-secondary: #57534e;
+  --border-color: var(--ink);
+  --shadow-color: var(--ink);
+
+  --primary: #ffd23f; /* action / confirm */
+  --accent: #3ddc97; /* saved / received */
+  --warning: #ff9f1c; /* not saved yet */
+  --danger: #ff5c5c; /* errors / disputes */
+  --info: #6c8cff;
+
+  /* Chip backgrounds above are deliberately bright, so chip text is always
+     --chip-ink (black) — a fixed constant, see the file header. These
+     "-text" tokens are the SEPARATE, themed colours for using
+     warning/danger/info as plain inline text/icon colour on a paper or
+     surface background, where the bright chip colours fail 4.5:1. */
+  --warning-text: #92400e;
+  --danger-text: #b91c1c;
+  --info-text: #1d4ed8;
+  --accent-text: #15803d;
+
+  --chip-ink: #111111;
+
+  --radius: 6px;
+  --border-width: 3px;
+  --shadow-offset: 4px;
+  --shadow-offset-lg: 6px;
+
+  --font-scale: 1;
+}
+
+html[data-theme="dark"] {
+  --paper: #141210;
+  --surface: #1f1c18;
+  --ink: #f5f0e6;
+  --ink-secondary: #b8b2a6;
+  --border-color: var(--ink);
+  --shadow-color: var(--ink);
+
+  /* Status colours stay identical — they're bright enough to read on a dark
+     page, and their text stays --chip-ink (black) in both themes. The
+     plain-text variants flip to lighter shades to keep 4.5:1 on a dark page. */
+  --warning-text: #ffb454;
+  --danger-text: #ff8a8a;
+  --info-text: #93a8ff;
+  --accent-text: #6ee7b7;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]):not([data-theme="dark"]) {
+    --paper: #141210;
+    --surface: #1f1c18;
+    --ink: #f5f0e6;
+    --ink-secondary: #b8b2a6;
+    --border-color: var(--ink);
+    --shadow-color: var(--ink);
+    --warning-text: #ffb454;
+    --danger-text: #ff8a8a;
+    --info-text: #93a8ff;
+    --accent-text: #6ee7b7;
+  }
+}
+
+html[data-text-size="large"] {
+  --font-scale: 1.2;
+}
+
+/* A fully static, no-shadow-animation posture for the reduced-motion path —
+   shared by the OS preference and the explicit in-app override. */
+html[data-reduced-motion="true"] .press,
+html[data-reduced-motion="true"] .reveal {
+  transition: none !important;
+}

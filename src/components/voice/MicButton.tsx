@@ -1,28 +1,37 @@
 "use client";
 
-import { Mic, MicOff, Square } from "lucide-react";
+import { Loader2, Mic, MicOff, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { MicStatus } from "@/hooks/useSpeechRecognition";
 
 interface MicButtonProps {
   status: MicStatus;
   disabled?: boolean;
+  elapsedSeconds: number;
   onStart: () => void;
   onStop: () => void;
 }
 
-export function MicButton({ status, disabled, onStart, onStop }: MicButtonProps) {
-  const isListening = status === "listening";
+function formatElapsed(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
+/** The giant mic button — the single biggest control on the capture screen. */
+export function MicButton({ status, disabled, elapsedSeconds, onStart, onStop }: MicButtonProps) {
+  const isListening = status === "listening" || status === "stopRequested";
 
   if (disabled) {
     return (
       <button
         type="button"
         disabled
-        aria-label="Microphone uplabdh nahi hai"
-        className="flex h-24 w-24 items-center justify-center rounded-full bg-muted text-muted-foreground"
+        aria-label="Microphone unavailable"
+        className="hard-shadow flex h-24 w-full max-w-xs flex-col items-center justify-center gap-1 bg-paper px-6 text-base font-bold text-ink-secondary"
       >
-        <MicOff size={36} aria-hidden="true" />
+        <MicOff size={32} aria-hidden="true" />
+        Start recording
       </button>
     );
   }
@@ -31,14 +40,25 @@ export function MicButton({ status, disabled, onStart, onStop }: MicButtonProps)
     <button
       type="button"
       onClick={isListening ? onStop : onStart}
-      aria-label={isListening ? "Sunna band karein" : "Bolna shuru karein"}
+      disabled={status === "opening" || status === "processing"}
+      aria-label={isListening ? "Stop recording" : "Start recording"}
       aria-pressed={isListening}
       className={cn(
-        "flex h-24 w-24 items-center justify-center rounded-full text-primary-foreground transition-transform active:scale-95",
-        isListening ? "bg-danger mic-listening" : "bg-primary hover:bg-primary/90",
+        "press flex h-24 w-full max-w-xs flex-col items-center justify-center gap-1 text-lg font-bold text-chip-ink disabled:opacity-80",
+        isListening ? "bg-danger mic-listening" : "bg-primary",
       )}
     >
-      {isListening ? <Square size={32} aria-hidden="true" /> : <Mic size={36} aria-hidden="true" />}
+      {status === "opening" || status === "processing" || status === "stopRequested" ? (
+        <Loader2 size={32} className="animate-spin" aria-hidden="true" />
+      ) : isListening ? (
+        <Square size={32} aria-hidden="true" />
+      ) : (
+        <Mic size={32} aria-hidden="true" />
+      )}
+      <span>
+        {isListening ? "Stop recording" : "Start recording"}
+        {status === "listening" ? ` · ${formatElapsed(elapsedSeconds)}` : ""}
+      </span>
     </button>
   );
 }

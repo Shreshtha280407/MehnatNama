@@ -1,62 +1,57 @@
 @import "tailwindcss";
-
-:root {
-  --background: #faf8f3;
-  --foreground: #1c2430;
-  --card: #ffffff;
-  --card-foreground: #1c2430;
-  --muted: #f0ede3;
-  --muted-foreground: #5b6472;
-  --border: #e3ded0;
-  --primary: #0f766e;
-  --primary-foreground: #ffffff;
-  --accent: #b9f3d6;
-  --accent-foreground: #0f3d33;
-  --danger: #b42318;
-  --danger-foreground: #ffffff;
-  --warning: #92400e;
-  --warning-foreground: #ffffff;
-  --ring: #0f766e;
-}
+@import "../styles/tokens.css";
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-border-color: var(--border-color);
   --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
   --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-danger: var(--danger);
-  --color-danger-foreground: var(--danger-foreground);
   --color-warning: var(--warning);
-  --color-warning-foreground: var(--warning-foreground);
-  --color-ring: var(--ring);
-  --font-sans: var(--font-noto-sans), var(--font-noto-devanagari), system-ui, sans-serif;
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+  --color-warning-text: var(--warning-text);
+  --color-danger-text: var(--danger-text);
+  --color-info-text: var(--info-text);
+  --color-accent-text: var(--accent-text);
+  --color-chip-ink: var(--chip-ink);
+  --font-sans: var(--font-inter), var(--font-noto-devanagari), system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-noto-devanagari), system-ui, sans-serif;
 }
 
 * {
-  border-color: var(--border);
+  border-color: var(--border-color);
 }
 
 html {
   -webkit-text-size-adjust: 100%;
+  font-size: calc(16px * var(--font-scale));
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--paper);
+  color: var(--ink);
   font-family: var(--font-sans);
 }
 
+:lang(hi) {
+  line-height: 1.8;
+}
+
 :focus-visible {
-  outline: 3px solid var(--ring);
+  outline: 3px solid var(--info);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: 2px;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-money {
+  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -70,24 +65,118 @@ body {
   }
 }
 
+/* The neubrutalist "pressable" surface: a hard, non-blurred offset shadow
+   that grows on hover and collapses to flush on press. This IS the "3D"
+   effect in this design language — layered flat shapes, not a rendered
+   scene — so it costs nothing beyond a transform + box-shadow transition. */
+.press {
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--shadow-color);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.press:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: calc(var(--shadow-offset) + 2px) calc(var(--shadow-offset) + 2px) 0 0 var(--shadow-color);
+}
+
+.press:active {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 0 var(--shadow-color);
+}
+
+.press-lg {
+  box-shadow: var(--shadow-offset-lg) var(--shadow-offset-lg) 0 0 var(--shadow-color);
+}
+
+.press-lg:hover {
+  box-shadow: calc(var(--shadow-offset-lg) + 2px) calc(var(--shadow-offset-lg) + 2px) 0 0 var(--shadow-color);
+}
+
+/* Static hard shadow — no hover lift — for non-interactive surfaces like a
+   plain Card. Visually identical at rest to .press / .press-lg. */
+.hard-shadow {
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--shadow-color);
+}
+
+.hard-shadow-lg {
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-offset-lg) var(--shadow-offset-lg) 0 0 var(--shadow-color);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .press,
+  .press-lg {
+    transition: none;
+  }
+  .press:hover,
+  .press:active,
+  .press-lg:hover {
+    transform: none;
+  }
+}
+
+html[data-reduced-motion="true"] .press,
+html[data-reduced-motion="true"] .press-lg {
+  transition: none;
+}
+html[data-reduced-motion="true"] .press:hover,
+html[data-reduced-motion="true"] .press:active,
+html[data-reduced-motion="true"] .press-lg:hover {
+  transform: none;
+}
+
 @keyframes mic-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(15, 118, 110, 0.35);
+    box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--shadow-color);
   }
   50% {
-    box-shadow: 0 0 0 16px rgba(15, 118, 110, 0);
+    box-shadow: calc(var(--shadow-offset) + 6px) calc(var(--shadow-offset) + 6px) 0 0 var(--danger);
   }
 }
 
 .mic-listening {
-  animation: mic-pulse 1.6s ease-out infinite;
+  animation: mic-pulse 1.4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .mic-listening {
     animation: none;
   }
+}
+html[data-reduced-motion="true"] .mic-listening {
+  animation: none;
+}
+
+/* One-time scroll-triggered reveal for the landing 3-step visual. Content is
+   fully present and readable in the DOM either way. */
+.reveal {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.4s ease-out, transform 0.4s ease-out;
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+html[data-reduced-motion="true"] .reveal {
+  opacity: 1;
+  transform: none;
+  transition: none;
 }
 
 /* Print-to-PDF: only the statement (marked with data-print-root) is ever
@@ -108,4 +197,3 @@ body {
     width: 100%;
   }
 }
-

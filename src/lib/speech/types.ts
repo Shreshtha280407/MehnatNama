@@ -1,13 +1,29 @@
 export type SpeechLanguage = "hi-IN" | "en-IN";
 
+/**
+ * Codes, not pre-formatted sentences — the display locale decides the
+ * wording at the UI boundary instead of the browser-adapter layer baking in
+ * a fixed Hinglish string.
+ */
+export type SpeechUnsupportedReason = "unsupported";
+
+export type SpeechErrorCode =
+  | "no-speech"
+  | "audio-capture"
+  | "not-allowed"
+  | "network"
+  | "aborted"
+  | "start-failed"
+  | "unknown";
+
 export interface SpeechCapability {
   supported: boolean;
-  reason?: string;
+  reason?: SpeechUnsupportedReason;
 }
 
 export interface SpeechRecognitionCallbacks {
   onResult(transcript: string, isFinal: boolean): void;
-  onError(message: string): void;
+  onError(code: SpeechErrorCode): void;
   onStart(): void;
   onEnd(): void;
 }

@@ -1,5 +1,6 @@
 import type {
   SpeechCapability,
+  SpeechErrorCode,
   SpeechRecognitionCallbacks,
   SpeechRecognitionController,
   SpeechRecognitionProvider,
@@ -12,34 +13,30 @@ function getRecognitionConstructor(): typeof window.SpeechRecognition | undefine
 
 export function detectSpeechRecognitionSupport(): SpeechCapability {
   if (typeof window === "undefined") {
-    return { supported: false, reason: "Server environment has no microphone access." };
+    return { supported: false, reason: "unsupported" };
   }
   const SpeechRecognitionCtor = getRecognitionConstructor();
   if (!SpeechRecognitionCtor) {
-    return {
-      supported: false,
-      reason:
-        "Yeh browser Web Speech API support nahi karta (ya network uplabdh nahi hai). Kripya Chrome istemal karein ya typed input ka upyog karein.",
-    };
+    return { supported: false, reason: "unsupported" };
   }
   return { supported: true };
 }
 
-function mapErrorToMessage(error: string): string {
+function mapErrorToCode(error: string): SpeechErrorCode {
   switch (error) {
     case "no-speech":
-      return "Koi awaaz nahi suni gayi. Dobara koshish karein.";
+      return "no-speech";
     case "audio-capture":
-      return "Microphone nahi mil raha. Device check karein.";
+      return "audio-capture";
     case "not-allowed":
     case "service-not-allowed":
-      return "Microphone ki permission nahi di gayi. Browser settings mein allow karein.";
+      return "not-allowed";
     case "network":
-      return "Network error — Web Speech API ko internet connection chahiye.";
+      return "network";
     case "aborted":
-      return "Recognition rok diya gaya.";
+      return "aborted";
     default:
-      return `Speech recognition error: ${error}`;
+      return "unknown";
   }
 }
 
@@ -76,7 +73,7 @@ function createController(
   };
 
   recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
-    callbacks.onError(mapErrorToMessage(event.error));
+    callbacks.onError(mapErrorToCode(event.error));
   };
 
   recognition.onstart = () => callbacks.onStart();
@@ -89,7 +86,7 @@ function createController(
       try {
         recognition.start();
       } catch {
-        callbacks.onError("Recognition pehle se chal rahi hai.");
+        callbacks.onError("start-failed");
       }
     },
     stop() {

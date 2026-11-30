@@ -288,6 +288,11 @@ export function reduceTranscript(
       return {
         ...snapshot,
         state: snapshot.pendingAction ? snapshot.state : "SUCCESS",
+        // A read-only query must never be mistaken for a save: clear any
+        // stale lastSavedEntrySummary left over from an earlier confirmed
+        // entry so the UI can tell "this is an answer" from "this was saved"
+        // using the snapshot's structured fields alone.
+        lastSavedEntrySummary: null,
         queryAnswer: formatBalanceAnswer(context, interpretation.proposedFields.payerName),
         assistantMessage: formatBalanceAnswer(context, interpretation.proposedFields.payerName),
       };
@@ -296,6 +301,7 @@ export function reduceTranscript(
       return {
         ...snapshot,
         state: snapshot.pendingAction ? snapshot.state : "SUCCESS",
+        lastSavedEntrySummary: null,
         queryAnswer: formatWorkHistoryAnswer(context),
         assistantMessage: formatWorkHistoryAnswer(context),
       };
@@ -304,6 +310,7 @@ export function reduceTranscript(
       return {
         ...snapshot,
         state: snapshot.pendingAction ? snapshot.state : "SUCCESS",
+        lastSavedEntrySummary: null,
         queryAnswer: formatStatementAnswer(context),
         assistantMessage: formatStatementAnswer(context),
       };
