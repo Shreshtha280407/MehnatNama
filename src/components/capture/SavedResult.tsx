@@ -17,6 +17,10 @@ export function SavedResult({ summary, onRecordAnother }: SavedResultProps) {
         Entry saved
       </Chip>
       <p className="whitespace-pre-line text-lg font-bold">{summary}</p>
+      <p className="text-base">
+        Saved in this browser on this device. Open Records and choose the payer’s name to
+        see this entry again.
+      </p>
       <div className="flex flex-col gap-3 sm:flex-row">
         <Button size="lg" onClick={onRecordAnother}>
           Record another entry

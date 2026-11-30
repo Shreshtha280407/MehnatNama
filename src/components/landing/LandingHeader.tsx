@@ -1,21 +1,22 @@
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
+import { BrandMark } from "./BrandMark";
 
 export function LandingHeader() {
   return (
-    <header className="border-b-[length:var(--border-width)] border-border-color bg-surface">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4">
-        <p className="font-display text-xl font-bold">
-          MehnatNama <span className="text-base font-normal text-ink-secondary">मेहनतनामा</span>
-        </p>
-        <div className="flex flex-wrap items-center gap-3">
-          <Link href="/demo" className="text-sm font-bold uppercase text-ink-secondary hover:text-ink">
-            Demo
-          </Link>
+    <header className="landing-nav border-b-[length:var(--border-width)] border-border-color bg-paper">
+      <div className="landing-nav-inner">
+        <Link href="/" className="landing-brand font-display font-bold" aria-label="MehnatNama home">
+          <BrandMark />
+          <span>MehnatNama</span>
+          <span className="landing-brand-hindi" lang="hi">मेहनतनामा</span>
+        </Link>
+        <nav className="landing-nav-links" aria-label="Main navigation">
+          <a href="#how-it-works" className="landing-how-link">How it works</a>
           <Link href="/app" className={buttonVariants({ size: "sm" })}>
             Open the app
           </Link>
-        </div>
+        </nav>
       </div>
     </header>
   );

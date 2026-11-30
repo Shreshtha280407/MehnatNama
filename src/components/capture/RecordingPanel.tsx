@@ -15,12 +15,13 @@ const EXAMPLE_PHRASE =
 
 interface RecordingPanelProps {
   onTranscript: (text: string) => void;
+  initialText?: string;
 }
 
-export function RecordingPanel({ onTranscript }: RecordingPanelProps) {
+export function RecordingPanel({ onTranscript, initialText = "" }: RecordingPanelProps) {
   const { recognitionLanguage, setRecognitionLanguage } = useUiPreferencesContext();
-  const [showTyped, setShowTyped] = useState(false);
-  const [typedText, setTypedText] = useState("");
+  const [showTyped, setShowTyped] = useState(Boolean(initialText));
+  const [typedText, setTypedText] = useState(initialText);
   const [showExample, setShowExample] = useState(false);
   const { capability, status, interimTranscript, errorCode, elapsedSeconds, start, stop } =
     useSpeechRecognition(onTranscript);
@@ -67,16 +68,20 @@ export function RecordingPanel({ onTranscript }: RecordingPanelProps) {
   const forceTyped = !capability.supported || showTyped;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="recording-panel flex flex-col gap-5">
       <div className="text-left">
         <h1 className="font-display text-2xl font-bold">Record your work / अपना काम दर्ज करें</h1>
         <p className="mt-1 text-base text-ink-secondary">
           Tell us what you did and what you were paid.
         </p>
+        <p className="mt-2 text-sm text-ink-secondary">
+          Speak → check the details → press <strong>Save entry</strong>. Find saved entries in
+          <strong> Records</strong>, under the payer’s name. Audio recordings are not saved.
+        </p>
       </div>
 
       {!forceTyped && (
-        <div className="hard-shadow-lg flex flex-col items-center gap-4 bg-surface p-6">
+        <div className="recording-voice hard-shadow-lg flex flex-col items-center justify-center gap-5 bg-surface p-6 sm:p-10">
           <div className="flex gap-2" role="radiogroup" aria-label="Voice language / बोलने की भाषा">
             {(["hi-IN", "en-IN"] as const).map((lang) => (
               <Button
@@ -158,14 +163,14 @@ export function RecordingPanel({ onTranscript }: RecordingPanelProps) {
         )}
 
         {forceTyped && (
-          <form onSubmit={handleTypedSubmit} className="flex w-full flex-col gap-2">
+          <form onSubmit={handleTypedSubmit} className="recording-typed-form hard-shadow-lg flex w-full flex-col gap-5 bg-surface p-6 sm:p-8">
             <Field label="Type what happened / जो हुआ वो लिखें" htmlFor="typed-command">
               <Textarea
                 id="typed-command"
                 value={typedText}
                 onChange={(event) => setTypedText(event.target.value)}
                 placeholder="e.g. Sharma Garments ke 18 pieces, 22 rupaye per piece"
-                rows={3}
+                rows={6}
               />
             </Field>
             <Button type="submit" size="lg" disabled={!typedText.trim()}>

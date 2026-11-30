@@ -78,5 +78,19 @@ export function CaptureFlow({ engine }: CaptureFlowProps) {
     );
   }
 
-  return <RecordingPanel onTranscript={handleTranscript} />;
+  return (
+    <div className="flex flex-col gap-5">
+      {lastTranscript && snapshot.assistantMessage && (
+        <div role="status" className="hard-shadow flex flex-col gap-2 bg-surface p-5">
+          <p className="font-bold">No entry saved / एंट्री दर्ज नहीं हुई</p>
+          <p className="text-sm text-ink-secondary">Heard: “{lastTranscript}”</p>
+          <p>{snapshot.assistantMessage}</p>
+          <p className="text-sm text-ink-secondary">
+            Try the payer’s name, the amount of work, the rate and any payment received.
+          </p>
+        </div>
+      )}
+      <RecordingPanel key={lastTranscript ?? "new"} initialText={lastTranscript ?? ""} onTranscript={handleTranscript} />
+    </div>
+  );
 }

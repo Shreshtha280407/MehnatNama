@@ -65,7 +65,7 @@ export function ThreeStepVisual() {
   }, []);
 
   return (
-    <section ref={containerRef} className="mx-auto w-full max-w-5xl px-4 py-14">
+    <section id="how-it-works" ref={containerRef} className="mx-auto w-full max-w-5xl px-4 py-14">
       <h2 className="font-display mb-8 text-2xl font-bold sm:text-3xl">How it works</h2>
       <div className="grid gap-8 sm:grid-cols-3 sm:gap-6">
         {STEPS.map((step, index) => (

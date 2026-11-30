@@ -137,6 +137,11 @@ export function EntryReview({
         </Chip>
       </div>
 
+      <p className="text-sm text-ink-secondary">
+        This is a draft. Check the details, then press Save entry above or below.
+        Your saved entry will appear in Records under the payer’s name.
+      </p>
+
       {relevantCorrections.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {relevantCorrections.map((c) => (
@@ -314,7 +319,7 @@ export function EntryReview({
         </div>
       )}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center" aria-live="assertive">
+      <div className="entry-review-actions flex flex-col gap-3 sm:flex-row sm:items-center" aria-live="assertive">
         {isSaveFailed ? (
           <>
             <Button size="lg" onClick={() => onSubmit("haan save karo")}>

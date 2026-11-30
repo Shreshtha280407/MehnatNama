@@ -22,6 +22,11 @@ export default function RecordsPage() {
         </Button>
       </div>
 
+      <p className="text-base text-ink-secondary">
+        Your saved entries are grouped by payer. Choose a name to see their work and
+        payment history. Records are stored in this browser on this device.
+      </p>
+
       {!isLoaded ? (
         <p className="text-ink-secondary">Loading…</p>
       ) : (

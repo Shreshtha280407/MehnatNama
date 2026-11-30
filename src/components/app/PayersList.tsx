@@ -14,7 +14,7 @@ export function PayersList({ balances }: PayersListProps) {
     return (
       <Card>
         <div className="p-5 text-center text-ink-secondary">
-          No saved payers yet. Record your first entry to get started.
+          No saved entries yet. Add your work in New entry, check the details, then press Save entry.
         </div>
       </Card>
     );
@@ -22,7 +22,7 @@ export function PayersList({ balances }: PayersListProps) {
 
   return (
     <div className="flex flex-col gap-3">
-      <h2 className="font-display text-lg font-bold">Payers / Payers</h2>
+      <h2 className="font-display text-lg font-bold">Saved accounts / खाते</h2>
       <ul className="flex flex-col gap-3">
         {balances.map((balance) => {
           const isDue = balance.outstandingPaise > 0;

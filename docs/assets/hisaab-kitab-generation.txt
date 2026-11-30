@@ -1,0 +1,6 @@
+Asset: public/images/hisaab-kitab.webp
+Method: built-in imagegen tool; generated PNG converted to WebP at quality 86.
+Use: photograph shown through the Hindi word cutouts and revealed by scrolling.
+
+Final generation prompt:
+Use case: photorealistic-natural. Asset type: landscape website hero photograph, 1536x1024. Primary request: a middle-aged Indian man sitting at a worn wooden desk in his small neighborhood workshop, carefully doing his daily hisaab in a large open ruled ledger book with a pen. He wears a simple pale cotton kurta, has short salt-and-pepper hair and a modest moustache, and looks down thoughtfully at the book. Compose the man and book in the center of the frame, both clearly visible, medium-wide eye-level view, generous space around him. His hands are naturally writing in the open kitab on the desk. A small stack of well-used account books beside him, softly blurred modest shop shelves behind. Natural late afternoon window light, warm amber and dark walnut tones, realistic documentary photography, tactile paper and wood, dignified everyday scene. Landscape composition that can also crop to a centered portrait. No overlaid words, no logos, no watermark. This is a photograph for a scroll-driven Hindi word cutout reveal.
