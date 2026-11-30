@@ -1,0 +1,12 @@
+services:
+  mehnatnama:
+    build: .
+    image: mehnatnama:local
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+      # Optional, server-side only — never required to start the app.
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+    restart: unless-stopped

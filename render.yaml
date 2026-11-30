@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: mehnatnama
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      # Optional, server-side only. The keyless Web Speech API workflow runs
+      # fully without this — set it later only to enable a Groq-backed
+      # transcription/interpretation provider.
+      - key: GROQ_API_KEY
+        sync: false
