@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
 import { Noto_Sans, Noto_Sans_Devanagari } from "next/font/google";
 import "./globals.css";
 
@@ -25,7 +26,10 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+// ReactNode is a standard React type and is available during a clean CI
+// checkout. Next.js's generated LayoutProps type may not exist until
+// next typegen / a production build has run.
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
