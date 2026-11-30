@@ -2,107 +2,110 @@
 
 **Har Mehnat Ka Hisaab.** · Every Effort Counts. Every Rupee Matters.
 
-India's voice-first personal earnings and payment-record assistant for piece-rate, home-based, and
-daily-wage workers. Built for the Scaler × Wispr Flow Hackathon.
+A voice-first, worker-maintained earnings and payments ledger for piece-rate, home-based, and daily-wage workers in India. Built for the Scaler × Wispr Flow hackathon.
 
-> MehnatNama is a **worker-maintained financial record**, not independently verified proof of
-> employment, payment, or legal entitlement.
+> **Important:** Records are entered and confirmed by the worker. MehnatNama does not independently verify work, wages, transfers, employer acknowledgements, or legal entitlement.
 
 ## What it does
 
-A worker speaks (or types) a sentence in Hindi, Hinglish, or English describing the work they did,
-the rate agreed, and any payment received. MehnatNama extracts the details, calculates earnings and
-outstanding balance with exact integer-paise arithmetic, asks for confirmation (and accepts spoken
-corrections first), and only then saves it to a local, private ledger.
+A worker can speak or type a supported Hindi, Hinglish, or English command about piece-rate work, payments, or advances. The application interprets supported phrases using **deterministic patterns, not an LLM**, validates the proposed action, computes wages with integer-paise arithmetic, asks for corrections/clarification, and **only saves after explicit confirmation**. Saved records can be queried by payer and used to prepare payment statements.
 
-Pipeline: **Speak → Understand → Calculate → Correct → Confirm → Save → Query → Share.**
+**Workflow:** Speak/type → Interpret → Validate → Calculate → Correct/clarify → Confirm → Save → Query → Share.
 
-## Phase 1 status (this build)
+## Implementation status (Phase 1 + Phase 1.5 + Phase 2)
 
-This is Phase 1 of a 3-phase, ~12-hour build. Phase 1 delivers a complete, working vertical slice:
+- **Voice:** Web Speech API speech-recognition adapter with Hindi (`hi-IN`) and English (`en-IN`) selection, microphone-state handling, and typed-input fallback. Real microphone performance remains **unverified** until physical-device testing.
+- **Interpretation:** A bounded, deterministic command interpreter supporting work entries, payments, advances, pending-action corrections, missing-field clarifications, balance/history queries, and statement requests. Unsupported/free-form utterances may not parse; the application asks for clarification rather than inventing values.
+- **Money and confirmation:** Exact paise parser for rupee amounts (including supported decimals), validation at action and persistence boundaries, positive-amount constraints, explicit save confirmation, duplicate-save protection, and atomic storage transactions. Calculations are application code, not generated AI answers.
+- **Private ledger:** Worker records stored in the current browser using Dexie/IndexedDB. Multi-payer balances, history search, date filters, and dispute flags (which do not alter financial totals).
+- **Statements:** Hindi/English-labelled itemized statements, browser print/Save as PDF, and **user-initiated** WhatsApp text sharing. The WhatsApp action opens WhatsApp with prepared text; the user decides whether to send it. No server-based PDF generation is claimed.
+- **Guided Demo:** Clearly scripted, **not live speech**. Uses its own `mehnatnama-demo` IndexedDB database; demo resets do not wipe the worker's real `mehnatnama` database.
+- **Delete All My Records:** Separately labelled destructive control for the real worker database, requiring explicit UI confirmation. Unlike the demo reset, it is not demo-only.
+- **Deployment readiness:** Dockerfile, Render Free blueprint, and `GET /api/healthz`. Deployment has not been verified on a public Render URL.
+- **CI:** GitHub Actions validates installation, Vitest, lint, TypeScript, production build, then Docker build. Refer to the [Actions page](https://github.com/Shreshtha280407/MehnatNama/actions) for the **actual current result**; do not infer a successful deployment from a CI build.
 
-- Browser-based voice input (Web Speech API) with Hindi/English language selection, capability
-  detection, and an honest unsupported-browser fallback.
-- A typed-input fallback that runs through the **exact same** interpretation → validation →
-  calculation → confirmation → persistence pipeline as voice.
-- A deterministic, explicitly-scoped Hindi/Hinglish/English command interpreter (not an LLM) that
-  recognizes the command set documented below.
-- Exact integer-paise money math — quantities, rates, payments, and advances are never floating point.
-- A conversation state machine (IDLE → LISTENING → … → SAVING → SUCCESS/ERROR) with an explicit
-  `PendingAction` that gates every database write behind a spoken/typed confirmation.
-- Local persistence via Dexie/IndexedDB, scoped to the browser, idempotent on confirmation.
-- A mobile-first dashboard: voice input, live transcript, proposed-entry preview, confirm/cancel
-  controls, saved ledger, and outstanding-balance summary per payer.
-- A clearly labelled **Guided Demo** that replays a scripted conversation through the real pipeline.
-- An automated test suite (Vitest) covering number normalization, money math, corrections,
-  confirmation/cancellation, idempotent persistence, and the full end-to-end workflow.
-- Docker + Render Free deployment config, buildable and runnable without any API key.
+See [architecture](docs/architecture.md) and [implementation status and release checklist](docs/implementation-status.md).
 
-See [`docs/architecture.md`](docs/architecture.md) for the module layout and data flow, and
-[`docs/phase1-report.md`](docs/phase1-report.md) for the detailed release-gate report.
+## Quick start
 
-## Running locally
+Requires Node.js 22 and npm.
 
 ```bash
-npm install
+npm ci
 npm run dev
-# open http://localhost:3000
+# http://localhost:3000
 ```
 
-Voice input requires a browser with Web Speech API support (e.g. desktop Chrome) and microphone
-permission, served over `http://localhost` or HTTPS. If unsupported, the app shows an honest message
-and the typed-input box works identically.
+For a clean local release check:
+
+```bash
+npm test
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+`next-env.d.ts` and some Next.js route types are generated; the root layout deliberately uses React's `ReactNode` instead of relying on a generated global type during clean-checkout CI.
+
+### Docker
+
+```bash
+docker compose up --build
+# http://localhost:3000
+# http://localhost:3000/api/healthz
+```
+
+### Voice prerequisites and limitations
+
+The Web Speech API is **browser-dependent**, may use an online recognition service, and may not work offline or on every Android browser. Microphone use requires a compatible browser, permission, and a secure context (HTTPS or localhost). Speech recognition and spoken-response synthesis are optional; **typing remains supported**.
+
+No Groq API key is necessary for the current deterministic workflow. `GROQ_API_KEY` in [`.env.example`](.env.example) is an optional reserved configuration value: **the current application does not automatically switch to Groq simply because the key is set**. Never place real keys in the repository or browser code.
+
+## Example commands
+
+The following illustrate supported patterns, not unrestricted multilingual natural-language understanding.
+
+```text
+Aaj Sharma Garments ke 18 pieces silai kiye, 22 rupaye per piece, 150 rupaye mil gaye.
+18 nahi, 16 pieces the.
+Haan save karo.
+Sharma Garments se kitna baaki hai?
+Mera hisaab banao.
+Sharma Garments se 150 rupaye payment mila.
+Sharma Garments se 100 rupaye advance mila.
+Rate 22 nahi 25 tha.
+Nahi cancel karo.
+```
+
+For the example: 18 × ₹22 = ₹396 earned; ₹150 received gives ₹246 outstanding. Correcting the quantity to 16 before saving gives ₹352 earned and ₹202 outstanding. **These amounts are sample/demo data, not actual earnings.**
+
+Supported numbers, Hindi word variants, date phrases, units, and command forms are intentionally bounded. Multiple employers in one sentence, unrestricted conversations, and some Hindi variants remain outside the supported scope. Do not assume any particular utterance will be transcribed correctly without an actual device test.
 
 ## Tests
 
 ```bash
-npm run test        # one-shot
-npm run test:watch  # watch mode
+npm test
+npm run test:watch
 ```
 
-## Production build
+The Phase 1.5 + Phase 2 GitHub Actions run on 30 November 2026 reported **105 passing tests across 14 files**, while the TypeScript job failed on a clean-checkout generated `LayoutProps` type. The subsequent fix removes that generated-type dependency; consult the GitHub Actions page for its latest verification.
 
-```bash
-npm run build
-npm run start
-```
+Automated tests do not substitute for physical-microphone, device-specific, or deployed-site acceptance tests.
 
-## Docker
+## Data, privacy and exports
 
-```bash
-docker compose up --build
-# open http://localhost:3000
-```
+Work entries, payer names, transactions, and disputes are stored **locally in IndexedDB** in this browser profile. This is not cross-device synchronization or a server backup: clearing site data, switching browsers, or using private mode may remove or hide records. Do not use it as the sole archival copy of important financial records.
 
-No `GROQ_API_KEY` is required to build, run, or demo the core workflow. `.env.example` documents the
-one optional, server-side-only variable reserved for a future Groq-backed provider.
+The app's ledger data is not intentionally uploaded to MehnatNama's server for persistence. However, **browser speech recognition may send audio to the browser vendor's service**, and WhatsApp sharing hands the selected text to WhatsApp only after the worker chooses to share it. The on-device-only statement applies to the **IndexedDB ledger**, not to all third-party services or speech processing.
 
-## Supported voice/typed commands (Phase 1)
-
-- `Aaj <Payer> ke <N> pieces <silai/kadhai/...> kiye, <R> rupaye per piece[, <P> rupaye mil gaye].`
-- `<N> piece banaye, <R> rupaye ek piece ke.`
-- `<Payer> se <P> rupaye payment mila.`
-- `<Payer> se <P> rupaye advance mila.`
-- `<N> nahi, <M> pieces the.` (quantity correction on a pending action)
-- `Rate <R1> nahi <R2> tha.` (rate correction on a pending action)
-- `<Payer> se kitna baaki hai?`
-- `Aaj ka hisaab dikhao.`
-- `Mera hisaab banao.` / `Mera payment statement banao.`
-- `Haan, save karo.` / `Nahi, cancel karo.`
-
-Unknown or ambiguous speech returns an honest "didn't understand" response and asks the worker to
-repeat or type instead — it never guesses a payer, quantity, rate, or amount.
+Export/print functionality and user-directed WhatsApp sharing are not employer verification, legal evidence, bank integration, or automatic payment.
 
 ## Deployment
 
-Designed for Render Free (`render.yaml`), Docker-based, Singapore region, with `/api/healthz` as the
-health-check path. Render Free can sleep after inactivity and cold-start on the next request — this
-is expected and documented, not a bug. **No deployment has been performed from this session; deploying
-requires explicit authorization.**
+Render configuration lives in [`render.yaml`](render.yaml), targeting a free Docker web service with `/api/healthz` as its health check. Free services can spin down after inactivity and restart on demand. Browser financial data remains local; there is no persistent server-side store or account synchronization.
 
-## Data & privacy
+**Do not claim a public deployment, proven microphone accuracy, or a fully green release unless those have been independently checked.**
 
-All data is stored locally in the browser's IndexedDB via Dexie — nothing is sent to a server, no
-banking or UPI integration exists, and every write requires an explicit spoken/typed confirmation.
-"Reset Demo Data" in the header is an explicit, confirmed action and is the only way data is ever
-cleared.
+## Next steps
+
+After CI is green: verify real Hindi/Hinglish microphone interaction on at least one laptop and Android phone, run production and accessibility checks, finish the mobile-first frontend, deploy to Render, and perform full Phase 3 release testing. See [the release checklist](docs/implementation-status.md).
