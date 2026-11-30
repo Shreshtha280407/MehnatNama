@@ -1,13 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { getDB } from "@/lib/storage/db";
+import { DEFAULT_DB_NAME, getDB } from "@/lib/storage/db";
 import {
   commitPendingAction,
+  createDisputeFlag,
+  listCorrections,
+  listDisputeFlags,
   listPayers,
   listTransactions,
   listWorkEntries,
   resetAllData,
+  resolveDisputeFlag,
 } from "@/lib/storage/repository";
 import { computePayerBalance, buildStatement } from "@/lib/money/ledger";
 import { interpretTranscript } from "@/lib/interpretation/interpreter";
@@ -18,28 +22,48 @@ import {
 } from "@/lib/conversation/stateMachine";
 import { INITIAL_SNAPSHOT, type ConversationContext, type ConversationSnapshot } from "@/lib/conversation/types";
 import { toIsoDate } from "@/lib/dates/dates";
-import type { MoneyTransaction, Payer, WorkEntry } from "@/types";
+import type { CorrectionEvent, DisputeFlag, MoneyTransaction, Payer, WorkEntry } from "@/types";
 import { speak } from "@/lib/speech/synthesis";
 
 export interface UseConversationEngineOptions {
   speakResponses: boolean;
+  /**
+   * Which IndexedDB database this engine instance reads from and writes to.
+   * Defaults to the real worker ledger. The Guided Demo passes a separate
+   * name so demo transcripts can never be written into — or wipe — real
+   * records.
+   */
+  dbName?: string;
 }
 
-export function useConversationEngine({ speakResponses }: UseConversationEngineOptions) {
+export function useConversationEngine({
+  speakResponses,
+  dbName = DEFAULT_DB_NAME,
+}: UseConversationEngineOptions) {
   const [snapshot, setSnapshot] = useState<ConversationSnapshot>(INITIAL_SNAPSHOT);
   const [payers, setPayers] = useState<Payer[]>([]);
   const [workEntries, setWorkEntries] = useState<WorkEntry[]>([]);
   const [transactions, setTransactions] = useState<MoneyTransaction[]>([]);
+  const [disputeFlags, setDisputeFlags] = useState<DisputeFlag[]>([]);
+  const [corrections, setCorrections] = useState<CorrectionEvent[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
 
   const refreshData = useCallback(async () => {
-    const db = getDB();
-    const [p, w, t] = await Promise.all([listPayers(db), listWorkEntries(db), listTransactions(db)]);
+    const db = getDB(dbName);
+    const [p, w, t, d, c] = await Promise.all([
+      listPayers(db),
+      listWorkEntries(db),
+      listTransactions(db),
+      listDisputeFlags(db),
+      listCorrections(db),
+    ]);
     setPayers(p);
     setWorkEntries(w);
     setTransactions(t);
+    setDisputeFlags(d);
+    setCorrections(c);
     setIsLoaded(true);
-  }, []);
+  }, [dbName]);
 
   useEffect(() => {
     // Initial load from IndexedDB (an external system) on mount.
@@ -97,7 +121,7 @@ export function useConversationEngine({ speakResponses }: UseConversationEngineO
 
     (async () => {
       try {
-        const db = getDB();
+        const db = getDB(dbName);
         const result = await commitPendingAction(db, snapshot.pendingAction!, snapshot.pendingCorrections);
         if (cancelled) return;
         await refreshData();
@@ -122,15 +146,37 @@ export function useConversationEngine({ speakResponses }: UseConversationEngineO
     setSnapshot(INITIAL_SNAPSHOT);
   }, []);
 
-  const resetDemoData = useCallback(async () => {
-    await resetAllData(getDB());
+  // Wipes whichever database THIS engine instance is bound to — the real
+  // ledger for the main dashboard engine, or only the demo database for the
+  // Guided Demo's own engine instance. Never call the main dashboard's
+  // version of this casually: it deletes real worker records.
+  const wipeAllData = useCallback(async () => {
+    await resetAllData(getDB(dbName));
     await refreshData();
     setSnapshot(INITIAL_SNAPSHOT);
-  }, [refreshData]);
+  }, [dbName, refreshData]);
 
   const balances = useMemo(
     () => payers.map((payer) => computePayerBalance(payer, workEntries, transactions)),
     [payers, workEntries, transactions],
+  );
+
+  // Flags a saved record as disputed. This never changes the record's
+  // confirmed amount — it only adds a DisputeFlag row alongside it.
+  const disputeRecord = useCallback(
+    async (relatedRecordId: string, reason: string) => {
+      await createDisputeFlag(getDB(dbName), relatedRecordId, reason);
+      await refreshData();
+    },
+    [dbName, refreshData],
+  );
+
+  const resolveDispute = useCallback(
+    async (disputeId: string) => {
+      await resolveDisputeFlag(getDB(dbName), disputeId);
+      await refreshData();
+    },
+    [dbName, refreshData],
   );
 
   return {
@@ -138,10 +184,14 @@ export function useConversationEngine({ speakResponses }: UseConversationEngineO
     payers,
     workEntries,
     transactions,
+    disputeFlags,
+    corrections,
     balances,
     isLoaded,
     processTranscript,
     acknowledge,
-    resetDemoData,
+    wipeAllData,
+    disputeRecord,
+    resolveDispute,
   };
 }

@@ -1,7 +1,15 @@
 import type { MehnatNamaDB } from "./db";
-import type { CorrectionEvent, MoneyTransaction, Payer, PendingAction, WorkEntry } from "@/types";
+import type {
+  CorrectionEvent,
+  DisputeFlag,
+  MoneyTransaction,
+  Payer,
+  PendingAction,
+  WorkEntry,
+} from "@/types";
 import { computeGrossEarnedPaise, formatPaiseAsRupees } from "@/lib/money/money";
 import { computePayerBalance, type PayerBalance } from "@/lib/money/ledger";
+import { isValidMoneyAmount, isValidQuantity, isValidRate } from "@/lib/validation/financialGuards";
 
 export async function listPayers(db: MehnatNamaDB): Promise<Payer[]> {
   return db.payers.toArray();
@@ -13,6 +21,44 @@ export async function listWorkEntries(db: MehnatNamaDB): Promise<WorkEntry[]> {
 
 export async function listTransactions(db: MehnatNamaDB): Promise<MoneyTransaction[]> {
   return db.transactions.toArray();
+}
+
+export async function listDisputeFlags(db: MehnatNamaDB): Promise<DisputeFlag[]> {
+  return db.disputeFlags.toArray();
+}
+
+export async function listCorrections(db: MehnatNamaDB): Promise<CorrectionEvent[]> {
+  return db.corrections.toArray();
+}
+
+/**
+ * Flags a saved record (a work entry or a payment/advance transaction) as
+ * disputed. This only ever adds a DisputeFlag row — it never modifies the
+ * original WorkEntry/MoneyTransaction, so the worker's original saved
+ * numbers are always preserved exactly as confirmed, dispute or not.
+ */
+export async function createDisputeFlag(
+  db: MehnatNamaDB,
+  relatedRecordId: string,
+  reason: string,
+): Promise<DisputeFlag> {
+  const trimmedReason = reason.trim();
+  if (!trimmedReason) {
+    throw new Error("A dispute reason is required");
+  }
+  const flag: DisputeFlag = {
+    id: crypto.randomUUID(),
+    relatedRecordId,
+    reason: trimmedReason,
+    status: "OPEN",
+    createdAt: new Date().toISOString(),
+  };
+  await db.disputeFlags.add(flag);
+  return flag;
+}
+
+export async function resolveDisputeFlag(db: MehnatNamaDB, disputeId: string): Promise<void> {
+  await db.disputeFlags.update(disputeId, { status: "RESOLVED" });
 }
 
 export async function findPayerByName(db: MehnatNamaDB, name: string): Promise<Payer | null> {
@@ -94,6 +140,18 @@ export async function commitPendingAction(
       if (pendingAction.actionType === "CREATE_WORK_ENTRY") {
         const quantity = fields.quantity!;
         const ratePaise = fields.ratePaise!;
+        // Final trust-boundary check, independent of whatever the interpreter
+        // and conversation state machine already validated — an invalid value
+        // must never reach IndexedDB, no matter how it got this far.
+        if (!isValidQuantity(quantity) || !isValidRate(ratePaise)) {
+          throw new Error("Cannot persist a work entry with an invalid quantity or rate");
+        }
+        if (fields.paymentAmountPaise !== undefined && !isValidMoneyAmount(fields.paymentAmountPaise)) {
+          throw new Error("Cannot persist a work entry with an invalid payment amount");
+        }
+        if (fields.advanceAmountPaise !== undefined && !isValidMoneyAmount(fields.advanceAmountPaise)) {
+          throw new Error("Cannot persist a work entry with an invalid advance amount");
+        }
         const grossEarnedPaise = computeGrossEarnedPaise(quantity, ratePaise);
         const workEntry: WorkEntry = {
           id: crypto.randomUUID(),
@@ -141,6 +199,9 @@ export async function commitPendingAction(
       } else if (pendingAction.actionType === "RECORD_PAYMENT" || pendingAction.actionType === "RECORD_ADVANCE") {
         const isAdvance = pendingAction.actionType === "RECORD_ADVANCE";
         const amountPaise = isAdvance ? fields.advanceAmountPaise! : fields.paymentAmountPaise!;
+        if (!isValidMoneyAmount(amountPaise)) {
+          throw new Error(`Cannot persist an invalid ${isAdvance ? "advance" : "payment"} amount`);
+        }
         const transaction: MoneyTransaction = {
           id: crypto.randomUUID(),
           payerId: payer.id,

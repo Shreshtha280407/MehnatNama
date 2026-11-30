@@ -39,14 +39,27 @@ export class MehnatNamaDB extends Dexie {
   }
 }
 
-let dbInstance: MehnatNamaDB | null = null;
+/** The real, worker-entered ledger. */
+export const DEFAULT_DB_NAME = "mehnatnama";
+/**
+ * A completely separate IndexedDB database for the Guided Demo. Demo
+ * transcripts run through the exact same pipeline as real input, but they
+ * are written here — never into the real ledger above — so a demo
+ * play-through (or clearing demo data) can never touch a worker's actual
+ * records.
+ */
+export const DEMO_DB_NAME = "mehnatnama-demo";
 
-/** Lazily creates the single shared Dexie instance (IndexedDB only exists in the browser). */
-export function getDB(): MehnatNamaDB {
-  if (!dbInstance) {
-    dbInstance = new MehnatNamaDB();
+const instances = new Map<string, MehnatNamaDB>();
+
+/** Lazily creates one shared Dexie instance per database name. */
+export function getDB(name: string = DEFAULT_DB_NAME): MehnatNamaDB {
+  let instance = instances.get(name);
+  if (!instance) {
+    instance = new MehnatNamaDB(name);
+    instances.set(name, instance);
   }
-  return dbInstance;
+  return instance;
 }
 
 /** Test-only: create an isolated DB instance so tests never share state. */

@@ -28,6 +28,21 @@ export function useSpeechRecognition(
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const controllerRef = useRef<ReturnType<typeof webSpeechRecognitionProvider.createController>>(null);
 
+  // The recognition controller is created once (see the effect below) and
+  // its internal onresult/onerror handlers are bound at that moment. If they
+  // called `onFinalTranscript` directly, every voice result would run
+  // against whatever conversation state existed when the controller was
+  // first constructed — not the latest state. Routing every call through a
+  // ref that is reassigned on every render (a plain mutation, not a state
+  // update, so it never triggers a re-render itself) guarantees each final
+  // transcript always reaches the current callback without needing to
+  // recreate — and therefore restart — the underlying SpeechRecognition
+  // instance.
+  const onFinalTranscriptRef = useRef(onFinalTranscript);
+  useEffect(() => {
+    onFinalTranscriptRef.current = onFinalTranscript;
+  }, [onFinalTranscript]);
+
   useEffect(() => {
     // Reads `window`/navigator — must run after mount to avoid an SSR/client
     // markup mismatch (server always sees `{ supported: true }`).
@@ -53,14 +68,13 @@ export function useSpeechRecognition(
         if (isFinal) {
           setStatus("processing");
           setInterimTranscript("");
-          onFinalTranscript(transcript);
+          onFinalTranscriptRef.current(transcript);
         } else {
           setInterimTranscript(transcript);
         }
       },
     });
     return () => controllerRef.current?.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [capability.supported]);
 
   const start = useCallback(

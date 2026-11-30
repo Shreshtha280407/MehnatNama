@@ -1,16 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface HeaderProps {
-  onResetDemoData: () => void;
+  onDeleteAllRecords: () => void;
   speakResponses: boolean;
   onToggleSpeak: (value: boolean) => void;
 }
 
-export function Header({ onResetDemoData, speakResponses, onToggleSpeak }: HeaderProps) {
+export function Header({ onDeleteAllRecords, speakResponses, onToggleSpeak }: HeaderProps) {
   const [confirming, setConfirming] = useState(false);
 
   return (
@@ -36,16 +36,18 @@ export function Header({ onResetDemoData, speakResponses, onToggleSpeak }: Heade
           </label>
           {confirming ? (
             <div className="flex items-center gap-2">
-              <span className="text-sm text-danger">Pakka reset karein?</span>
+              <span className="text-sm font-medium text-danger">
+                Pakka? Saare saved kaam, payment aur advance records hamesha ke liye delete ho jayenge.
+              </span>
               <Button
                 size="sm"
                 variant="danger"
                 onClick={() => {
-                  onResetDemoData();
+                  onDeleteAllRecords();
                   setConfirming(false);
                 }}
               >
-                Haan
+                Haan, Delete Karein
               </Button>
               <Button size="sm" variant="outline" onClick={() => setConfirming(false)}>
                 Nahi
@@ -53,7 +55,7 @@ export function Header({ onResetDemoData, speakResponses, onToggleSpeak }: Heade
             </div>
           ) : (
             <Button size="sm" variant="outline" onClick={() => setConfirming(true)}>
-              <RotateCcw size={16} aria-hidden="true" /> Reset Demo Data
+              <Trash2 size={16} aria-hidden="true" /> Delete All My Records
             </Button>
           )}
         </div>

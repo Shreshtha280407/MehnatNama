@@ -58,6 +58,8 @@ export interface Statement {
 }
 
 export interface StatementLineItem {
+  id: string;
+  payerId: string;
   date: string;
   payerName: string;
   description: string;
@@ -77,6 +79,8 @@ export function buildStatement(
   const workLines: StatementLineItem[] = workEntries
     .filter((entry) => entry.status === "CONFIRMED")
     .map((entry) => ({
+      id: entry.id,
+      payerId: entry.payerId,
       date: entry.workDate,
       payerName: payerNameById.get(entry.payerId) ?? "Unknown",
       description: `${entry.quantity} ${entry.unit} x ${entry.workType}`,
@@ -85,6 +89,8 @@ export function buildStatement(
     }));
 
   const transactionLines: StatementLineItem[] = transactions.map((t) => ({
+    id: t.id,
+    payerId: t.payerId,
     date: t.transactionDate,
     payerName: payerNameById.get(t.payerId) ?? "Unknown",
     description: t.notes || (t.type === "ADVANCE" ? "Advance received" : "Payment received"),

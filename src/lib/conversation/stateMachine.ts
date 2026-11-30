@@ -1,5 +1,6 @@
 import type { ActionType, CorrectionEvent, PendingAction, ProposedFields } from "@/types";
 import { computeGrossEarnedPaise, computeOutstandingPaise, formatPaiseAsRupees } from "@/lib/money/money";
+import { isValidMoneyAmount, isValidQuantity, isValidRate } from "@/lib/validation/financialGuards";
 import type { ConversationContext, ConversationSnapshot } from "./types";
 import type { InterpretationResult } from "@/lib/interpretation/types";
 
@@ -14,6 +15,30 @@ function requiredFieldsFor(actionType: ActionType): (keyof ProposedFields)[] {
     default:
       return [];
   }
+}
+
+/**
+ * Trust boundary: every numeric field is re-validated here, independent of
+ * whatever the interpreter already checked, before it's allowed onto a
+ * PendingAction. A present-but-invalid value (zero/negative rate, zero
+ * quantity, an amount over the sanity ceiling) is treated exactly like a
+ * missing one — the worker is asked again — rather than ever being accepted.
+ */
+function sanitizeFields(fields: ProposedFields): ProposedFields {
+  const sanitized = { ...fields };
+  if (sanitized.quantity !== undefined && !isValidQuantity(sanitized.quantity)) {
+    delete sanitized.quantity;
+  }
+  if (sanitized.ratePaise !== undefined && !isValidRate(sanitized.ratePaise)) {
+    delete sanitized.ratePaise;
+  }
+  if (sanitized.paymentAmountPaise !== undefined && !isValidMoneyAmount(sanitized.paymentAmountPaise)) {
+    delete sanitized.paymentAmountPaise;
+  }
+  if (sanitized.advanceAmountPaise !== undefined && !isValidMoneyAmount(sanitized.advanceAmountPaise)) {
+    delete sanitized.advanceAmountPaise;
+  }
+  return sanitized;
 }
 
 function recomputeMissingFields(actionType: ActionType, fields: ProposedFields): string[] {
@@ -76,11 +101,12 @@ function startNewPendingAction(
   interpretation: InterpretationResult,
   context: ConversationContext,
 ): ConversationSnapshot {
-  const missingFields = recomputeMissingFields(interpretation.actionType, interpretation.proposedFields);
+  const sanitizedFields = sanitizeFields(interpretation.proposedFields);
+  const missingFields = recomputeMissingFields(interpretation.actionType, sanitizedFields);
   const pendingAction: PendingAction = {
     operationId: crypto.randomUUID(),
     actionType: interpretation.actionType,
-    proposedFields: interpretation.proposedFields,
+    proposedFields: sanitizedFields,
     missingFields,
     state: "AWAITING_CONFIRMATION",
     createdAt: new Date().toISOString(),
@@ -121,32 +147,38 @@ function applyCorrection(
     };
   }
 
-  const changedField = Object.keys(interpretation.proposedFields)[0] as
-    | keyof ProposedFields
-    | undefined;
-  if (!changedField) return snapshot;
+  // Normally a correction/clarification-answer touches exactly one field
+  // ("18 nahi, 16 pieces the." -> quantity), but a single short answer can
+  // legitimately resolve more than one missing field at once (e.g. "Sharma
+  // Garments, 22 rupaye" answering both payer and rate together) — merge
+  // every field the interpreter extracted, each with its own correction
+  // record, while leaving every OTHER field on the pending action untouched.
+  const changedFields = Object.keys(interpretation.proposedFields) as (keyof ProposedFields)[];
+  if (changedFields.length === 0) return snapshot;
 
-  const before = snapshot.pendingAction.proposedFields[changedField];
-  const after = interpretation.proposedFields[changedField];
+  const mergedFields: ProposedFields = { ...snapshot.pendingAction.proposedFields };
+  const newCorrectionEvents: CorrectionEvent[] = [];
 
-  const mergedFields: ProposedFields = {
-    ...snapshot.pendingAction.proposedFields,
-    [changedField]: after,
-  };
-  const missingFields = recomputeMissingFields(snapshot.pendingAction.actionType, mergedFields);
+  for (const field of changedFields) {
+    const before = snapshot.pendingAction.proposedFields[field];
+    const after = interpretation.proposedFields[field];
+    mergedFields[field] = after as never;
+    newCorrectionEvents.push({
+      id: crypto.randomUUID(),
+      relatedRecordId: snapshot.pendingAction.operationId,
+      field,
+      before: before === undefined ? "" : String(before),
+      after: String(after),
+      timestamp: new Date().toISOString(),
+    });
+  }
 
-  const correctionEvent: CorrectionEvent = {
-    id: crypto.randomUUID(),
-    relatedRecordId: snapshot.pendingAction.operationId,
-    field: changedField,
-    before: before === undefined ? "" : String(before),
-    after: String(after),
-    timestamp: new Date().toISOString(),
-  };
+  const sanitizedFields = sanitizeFields(mergedFields);
+  const missingFields = recomputeMissingFields(snapshot.pendingAction.actionType, sanitizedFields);
 
   const pendingAction: PendingAction = {
     ...snapshot.pendingAction,
-    proposedFields: mergedFields,
+    proposedFields: sanitizedFields,
     missingFields,
   };
 
@@ -154,7 +186,7 @@ function applyCorrection(
     return {
       state: "CLARIFYING",
       pendingAction,
-      pendingCorrections: [...snapshot.pendingCorrections, correctionEvent],
+      pendingCorrections: [...snapshot.pendingCorrections, ...newCorrectionEvents],
       assistantMessage: `Mujhe ${describeMissingFields(missingFields)} nahi samajh aaya. Kripya bataiye.`,
       lastSavedEntrySummary: null,
       queryAnswer: null,
@@ -165,8 +197,8 @@ function applyCorrection(
   return {
     state: "AWAITING_CONFIRMATION",
     pendingAction,
-    pendingCorrections: [...snapshot.pendingCorrections, correctionEvent],
-    assistantMessage: buildProposalMessage(mergedFields, context),
+    pendingCorrections: [...snapshot.pendingCorrections, ...newCorrectionEvents],
+    assistantMessage: buildProposalMessage(sanitizedFields, context),
     lastSavedEntrySummary: null,
     queryAnswer: null,
     error: null,

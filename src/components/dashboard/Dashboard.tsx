@@ -1,27 +1,33 @@
 "use client";
 
 import { useState } from "react";
+import { FileText } from "lucide-react";
 import { Header } from "@/components/shared/Header";
 import { VoiceInputCard } from "@/components/voice/VoiceInputCard";
 import { AssistantPanel } from "@/components/conversation/AssistantPanel";
 import { BalanceSummary } from "@/components/ledger/BalanceSummary";
 import { LedgerList } from "@/components/ledger/LedgerList";
+import { StatementView } from "@/components/ledger/StatementView";
 import { GuidedDemo } from "@/components/demo/GuidedDemo";
+import { Button } from "@/components/ui/button";
 import { useConversationEngine } from "@/hooks/useConversationEngine";
-import { computePayerBalance } from "@/lib/money/ledger";
+import { buildStatement, computePayerBalance } from "@/lib/money/ledger";
 
 export function Dashboard() {
   const [speakResponses, setSpeakResponses] = useState(false);
+  const [statementOpen, setStatementOpen] = useState(false);
   const {
     snapshot,
     payers,
     workEntries,
     transactions,
+    disputeFlags,
     balances,
     isLoaded,
     processTranscript,
     acknowledge,
-    resetDemoData,
+    wipeAllData,
+    disputeRecord,
   } = useConversationEngine({ speakResponses });
 
   const pendingPayerName = snapshot.pendingAction?.proposedFields.payerName;
@@ -35,7 +41,7 @@ export function Dashboard() {
   return (
     <div className="flex min-h-full flex-col">
       <Header
-        onResetDemoData={resetDemoData}
+        onDeleteAllRecords={wipeAllData}
         speakResponses={speakResponses}
         onToggleSpeak={setSpeakResponses}
       />
@@ -49,12 +55,17 @@ export function Dashboard() {
           onAcknowledge={acknowledge}
         />
 
-        <GuidedDemo onTranscript={processTranscript} />
+        <GuidedDemo />
 
         <section aria-labelledby="balance-heading">
-          <h2 id="balance-heading" className="mb-3 text-lg font-semibold">
-            Outstanding Balances
-          </h2>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 id="balance-heading" className="text-lg font-semibold">
+              Outstanding Balances
+            </h2>
+            <Button size="sm" variant="outline" onClick={() => setStatementOpen(true)}>
+              <FileText size={16} aria-hidden="true" /> Statement
+            </Button>
+          </div>
           {isLoaded && <BalanceSummary balances={balances} />}
         </section>
 
@@ -62,7 +73,15 @@ export function Dashboard() {
           <h2 id="ledger-heading" className="mb-3 text-lg font-semibold">
             Ledger
           </h2>
-          {isLoaded && <LedgerList payers={payers} workEntries={workEntries} transactions={transactions} />}
+          {isLoaded && (
+            <LedgerList
+              payers={payers}
+              workEntries={workEntries}
+              transactions={transactions}
+              disputeFlags={disputeFlags}
+              onDispute={disputeRecord}
+            />
+          )}
         </section>
 
         <p className="pb-4 text-center text-xs text-muted-foreground">
@@ -70,6 +89,13 @@ export function Dashboard() {
           independent praman nahi hai. Saara data sirf aapke is browser mein locally save hota hai.
         </p>
       </main>
+
+      {statementOpen && (
+        <StatementView
+          statement={buildStatement(payers, workEntries, transactions, new Date().toISOString())}
+          onClose={() => setStatementOpen(false)}
+        />
+      )}
     </div>
   );
 }

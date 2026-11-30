@@ -89,3 +89,23 @@ body {
     animation: none;
   }
 }
+
+/* Print-to-PDF: only the statement (marked with data-print-root) is ever
+   printed — everything else on the page is hidden, not just visually
+   collapsed, so a printed/saved PDF never includes app chrome. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  [data-print-root],
+  [data-print-root] * {
+    visibility: visible;
+  }
+  [data-print-root] {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+}
+
